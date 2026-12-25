@@ -42,7 +42,7 @@ export interface Repository {
 
 /** A problem the caller can fix; the API turns it into a 4xx response. */
 export class DataError extends Error {
-  constructor(message: string, readonly status: 400 | 409 = 400) {
+  constructor(message: string, readonly status: 400 | 409 | 429 = 400) {
     super(message);
   }
 }

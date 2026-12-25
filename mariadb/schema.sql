@@ -75,4 +75,15 @@ CREATE TABLE IF NOT EXISTS sync_queue (
   row_id UUID NOT NULL,
   KEY sync_order (workspace_id, id),
   FOREIGN KEY (workspace_id) REFERENCES workspaces (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_nopad_as_ci
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_nopad_as_ci;
+
+-- Limits how often the public forms can send email. Holds keyed hashes only, for one day.
+CREATE TABLE IF NOT EXISTS email_log (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  email_hash CHAR(64) CHARACTER SET ascii NOT NULL,
+  visitor_hash CHAR(64) CHARACTER SET ascii NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  KEY by_email (email_hash, created_at),
+  KEY by_visitor (visitor_hash, created_at),
+  KEY by_age (created_at)
+) ENGINE=InnoDB

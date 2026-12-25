@@ -29,6 +29,10 @@ export const profileSchema = z.object({
   telephone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a phone number such as +94 77 123 4567").nullable().default(null),
 });
 
+const email = z.email("Enter a valid email address").trim().toLowerCase().max(254);
+export const signupSchema = profileSchema.extend({ email });
+export const recoverSchema = z.object({ email });
+
 export const importSchema = z.object({ transactions: z.array(transactionSchema).min(1).max(5000) });
 
 export const categorySchema = z.object({ name: name(60), bucket, monthlyLimitCents: cents.nullable().default(null) });

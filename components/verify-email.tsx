@@ -5,8 +5,10 @@ import { ErrorNote } from "./ui";
 
 const RESEND_WAIT = 60;
 
-/** Confirms a new account with the code from the email. A link in the email also works. */
-export function VerifyEmail({ email, onBack }: { email: string; onBack: () => void }) {
+/** `resend` asks for a new email and returns a problem to show, or null. `finish` runs once the code is accepted. */
+export function VerifyEmail({ email, type, resend, finish, onBack }: {
+  email: string; type: "email" | "recovery"; resend: () => Promise<string | null>; finish: () => Promise<string | null>; onBack: () => void;
+}) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(RESEND_WAIT);
@@ -22,24 +24,25 @@ export function VerifyEmail({ email, onBack }: { email: string; onBack: () => vo
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(null); setNotice(null);
-    const { error } = await createClient().auth.verifyOtp({ email, token: code, type: "email" });
-    if (!error) return location.assign("/app");
-    setBusy(false);
-    setError(error.code === "otp_expired" ? "That code is wrong or has expired. Check it, or send a new one." : error.message);
+    const { error } = await createClient().auth.verifyOtp({ email, token: code, type });
+    const problem = error
+      ? error.code === "otp_expired" ? "That code is wrong or has expired. Check it, or send a new one." : error.message
+      : await finish();
+    if (problem) { setBusy(false); setError(problem); }
   }
-  async function resend() {
+  async function again() {
     setBusy(true); setError(null); setNotice(null);
-    const { error } = await createClient().auth.resend({ type: "signup", email, options: { emailRedirectTo: `${location.origin}/auth/callback` } });
+    const problem = await resend();
     setBusy(false);
-    if (error) return setError(error.message);
-    setCode(""); setWait(RESEND_WAIT); setNotice("A new email is on its way. Use the newest one.");
+    if (problem) return setError(problem);
+    setCode(""); setWait(RESEND_WAIT); setNotice("A new email is on its way. Use the newest code.");
   }
 
   return (
     <form onSubmit={verify} className="card grid gap-5 p-6 sm:p-8">
       <div>
         <h1 className="text-2xl font-semibold">Check your email</h1>
-        <p className="mt-2 text-sm text-muted">We sent a confirmation to <strong className="break-all text-ink">{email}</strong>. Enter the code from it, or open its link if it has one.</p>
+        <p className="mt-2 text-sm text-muted">{type === "email" ? "We sent an email to " : "If there is an account for "}<strong className="break-all text-ink">{email}</strong>{type === "email" ? ". Enter the code from it." : ", a code is on its way. Enter it here."}</p>
       </div>
       <label className="field">Code
         <input className="input text-center text-xl tracking-[0.4em]" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required
@@ -47,12 +50,12 @@ export function VerifyEmail({ email, onBack }: { email: string; onBack: () => vo
       </label>
       <ErrorNote>{error}</ErrorNote>
       {notice && <p role="status" className="rounded-xl bg-subtle px-3.5 py-2.5 text-sm">{notice}</p>}
-      <button className="btn" disabled={busy}>Confirm email</button>
+      <button className="btn" disabled={busy}>Continue</button>
       <div className="flex flex-wrap justify-between text-sm">
         <button type="button" className="btn-text" onClick={onBack}>Back</button>
-        <button type="button" className="btn-text" onClick={resend} disabled={busy || wait > 0}>{wait > 0 ? `Send again in ${wait}s` : "Send again"}</button>
+        <button type="button" className="btn-text" onClick={again} disabled={busy || wait > 0}>{wait > 0 ? `Send again in ${wait}s` : "Send again"}</button>
       </div>
-      <p className="text-xs text-muted">Nothing after a few minutes? Check your spam folder. If you already have an account with this email, go back and sign in.</p>
+      <p className="text-xs text-muted">Nothing after a few minutes? Check your spam folder and the spelling of your email.</p>
     </form>
   );
 }

@@ -16,7 +16,7 @@ npm run dev
 1. Create a project at supabase.com.
 2. Open the SQL editor and run each file in `supabase/migrations` once, in name order. Do this **before** anyone signs up: a trigger gives each new account its workspace.
 3. In Authentication > URL Configuration, set the Site URL and add `<your site>/auth/callback` and `<your site>/auth/callback?next=/app/settings` as redirect URLs.
-4. Before inviting anyone, add your own email service in Authentication > Emails > SMTP Settings. The built-in one only delivers to your Supabase team and sends about two emails an hour. Then paste `supabase/templates/confirm-signup.html` into the "Confirm signup" template, which emails a 6-digit code.
+4. Set up account emails, described below.
 5. Put the project URL and publishable key in `.env.local`, then restart. This turns demo mode off.
 
 ## GitHub Actions
@@ -28,7 +28,7 @@ The build reads its settings from a GitHub environment named `production` (Setti
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-Until they are set the build still runs and shows a warning. Never add the Supabase secret key: the app does not use it. The workflow does not deploy; see below.
+Until they are set the build still runs and shows a warning. Do not add the Supabase secret key here: the build does not need it. The workflow does not deploy; see below.
 
 ## Hosting on Vercel
 
@@ -37,6 +37,18 @@ Vercel deploys every push to `main`.
 1. Add the same two values under Environment Variables **before** deploying. They are built into the site, so changing one needs a new deployment.
 2. In Supabase, set the Site URL to the live address and add its `/auth/callback` and `/auth/callback?next=/app/settings` as redirect URLs.
 3. Do not set `DEMO_MODE`.
+
+## Account emails
+
+Pocket creates each account and sends every email itself through Resend. Supabase makes and checks the codes but sends nothing.
+
+1. Verify a domain in Resend and create an API key with sending access.
+2. In Supabase, open Settings > API Keys and copy a secret key.
+3. Set `SUPABASE_SECRET_KEY`, `RESEND_API_KEY` and `EMAIL_FROM` where the app runs. MariaDB is also required, because it holds the sending limits.
+4. Run `npm run db:setup`, then deploy.
+5. In Supabase, turn off "Allow new users to sign up". Pocket's own sign-up still works, and nobody can go around it.
+
+`SUPABASE_SECRET_KEY` bypasses all access rules. Keep it on the server, never in Git and never with a `NEXT_PUBLIC_` name. Wording lives in `lib/email.ts`, limits in `lib/email-limit.ts`.
 
 ## How it is built
 
