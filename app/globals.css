@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --page: #ffffff; --surface: #ffffff; --subtle: #f6f6f6; --ink: #0c0c0c; --on-ink: #ffffff;
+  --muted: #6b6b6b; --line: #e6e6e6; --field: #dcdcdc;
+  --needs: #257de0; --wants: #f47230; --savings: #00b894; --unsorted: #8f8f8f; --danger: #dc2645;
+  --income: #a3a3a3; --spending: #0c0c0c; --left: #ececec;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0c0c0c; --surface: #141414; --subtle: #1f1f1f; --ink: #f3f3f3; --on-ink: #0c0c0c;
+  --muted: #a3a3a3; --line: #2b2b2b; --field: #3a3a3a;
+  --needs: #338ced; --wants: #e76624; --savings: #00a888; --unsorted: #8f8f8f; --danger: #f0647c;
+  --income: #7a7a7a; --spending: #f3f3f3; --left: #2b2b2b;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-app), system-ui, sans-serif;
+}
+
+@layer base {
+  body { background: var(--page); color: var(--ink); }
+  h1, h2 { text-wrap: balance; letter-spacing: -0.02em; }
+  /* Lets wide tables scroll inside their card instead of stretching the page. */
+  .grid > * { min-width: 0; }
+  button, summary, a, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+}
+
+@layer components {
+  .shell { @apply mx-auto w-full max-w-[78rem] px-4 sm:px-6; }
+  .card { @apply relative rounded-2xl border border-line bg-surface p-5; }
+  .title { @apply text-base font-semibold; }
+  .btn, .btn-quiet { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium whitespace-nowrap transition disabled:opacity-45; }
+  .btn { @apply bg-ink text-on-ink hover:opacity-85; }
+  .btn-quiet { @apply border border-line bg-surface hover:bg-subtle; }
+  .btn-row { @apply inline-flex min-h-8 items-center justify-center rounded-lg border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap hover:bg-subtle disabled:opacity-45; }
+  .btn-icon { @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-subtle text-muted hover:text-ink; }
+  .btn-text { @apply min-h-9 rounded-lg px-2 text-sm font-medium text-muted hover:text-ink; }
+  .field { @apply flex min-w-0 flex-col gap-1.5 text-sm text-muted; }
+  .input { @apply min-h-11 w-full min-w-0 rounded-xl border border-field bg-surface px-3.5 text-base text-ink transition-colors placeholder:text-muted focus:border-ink focus:outline-none sm:text-sm; }
+  .row { @apply grid items-center gap-1.5 text-sm sm:grid-cols-[8.5rem_1fr]; }
+  .row > span:first-child { @apply text-muted; }
+  .note { @apply rounded-xl border px-3.5 py-2.5 text-sm; color: color-mix(in srgb, var(--danger) 80%, var(--ink)); border-color: color-mix(in srgb, var(--danger) 35%, var(--surface)); background: color-mix(in srgb, var(--danger) 7%, var(--surface)); }
+  .pill { @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap; color: color-mix(in srgb, var(--c) 60%, var(--ink)); border-color: color-mix(in srgb, var(--c) 40%, var(--surface)); background: color-mix(in srgb, var(--c) 9%, var(--surface)); }
+  .dot { @apply inline-block size-2 shrink-0 rounded-full; background: var(--c); }
+  .segmented { @apply inline-flex max-w-full overflow-x-auto rounded-xl bg-subtle p-1 text-sm; scrollbar-width: none; }
+  .segmented > * { @apply flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-[0.8rem] whitespace-nowrap sm:gap-2 sm:px-3.5 sm:text-sm text-muted hover:text-ink; }
+  .segmented > .on, .segmented > :has(:checked) { @apply bg-surface font-medium text-ink; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+  .segmented > :has(:focus-visible) { outline: 2px solid var(--ink); }
+  .table { @apply w-full text-sm; }
+  .table thead { @apply bg-subtle/50; }
+  .table th { @apply border-b border-line px-5 py-3 text-left font-medium; }
+  .table td { @apply border-b border-line px-5 py-3 align-middle; }
+  .table tbody tr:hover { @apply bg-subtle/60; }
+  .table tr:last-child td { @apply border-b-0; }
+  .table th.num { @apply text-right; }
+  .num { @apply text-right tabular-nums whitespace-nowrap; }
+  dialog { @apply m-auto w-[min(42rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-0 text-ink; box-shadow: 0 20px 60px rgb(0 0 0 / 0.14); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.12); backdrop-filter: blur(6px); }
+}

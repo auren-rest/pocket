@@ -1,0 +1,75 @@
+# Pocket
+
+A multi-user monthly budget app: Next.js 16 (App Router), Supabase (auth, Postgres, row level security), Tailwind.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+`.env.local` starts with `DEMO_MODE=true`: no sign-in, sample data held in memory. Never use demo mode on a public site, because all visitors share the data.
+
+## Connect Supabase
+
+1. Create a project at supabase.com.
+2. Open the SQL editor and run `supabase/migrations/20261225000000_init.sql`. Do this **before** anyone signs up: a trigger gives each new account its workspace.
+3. In Authentication > URL Configuration, set the Site URL and add `<your site>/auth/callback` and `<your site>/auth/callback?next=/app/settings` as redirect URLs.
+4. Put the project URL and publishable key in `.env.local`, then restart. This turns demo mode off.
+
+## GitHub Actions
+
+`.github/workflows/ci.yml` lints, type checks, tests and builds every push to `main` and every pull request.
+
+The build reads its settings from a GitHub environment named `production` (Settings > Environments). Add these there as variables or secrets:
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+Until they are set the build still runs and shows a warning. Never add the Supabase secret key: the app does not use it. The workflow does not deploy, so the hosting service needs the same two values.
+
+## How it is built
+
+| Path | Purpose |
+| --- | --- |
+| `lib/budget.ts` | Every calculation. Pure functions, tested. |
+| `lib/import-workbook.ts` | Reads the Excel layout and reports figures that do not add up. |
+| `lib/data/repository.ts` | The interface between the app and any database. |
+| `lib/data/supabase.ts`, `demo.ts` | The two implementations. |
+| `supabase/migrations` | Tables, access rules, sign-up trigger. |
+| `app/api/v1` | REST API. |
+
+Money is stored as whole cents. "Saved" is always income minus spending.
+
+### Adding MariaDB
+
+Write `lib/data/mariadb.ts` implementing `Repository` and return it from `lib/context.ts`. MariaDB has no row level security, so every query must filter by workspace itself. Supabase can still handle sign-in; otherwise a separate auth system is needed.
+
+## API
+
+Use the browser session, or `Authorization: Bearer <Supabase access token>`. Amounts are integer cents. Success returns `{ "data": ... }`, failure `{ "error": { "message", "fields"? } }`.
+
+| Method | Path | |
+| --- | --- | --- |
+| GET | `/api/v1/summary?month=YYYY-MM` | All figures for a month |
+| GET, POST | `/api/v1/transactions?month=YYYY-MM` | List, add |
+| PUT, DELETE | `/api/v1/transactions/:id` | Replace, delete |
+| GET, POST | `/api/v1/categories` | List, add |
+| PUT, DELETE | `/api/v1/categories/:id` | Replace, delete |
+| GET, POST | `/api/v1/planned` | List, add planned bills |
+| PUT, DELETE | `/api/v1/planned/:id` | Replace, delete |
+| POST | `/api/v1/planned/:id/pay` | Record payment, move to next due date |
+| POST | `/api/v1/import` | Add many rows, skipping duplicates |
+| GET | `/api/v1/export` | CSV of all transactions |
+| GET, PUT | `/api/v1/workspace` | Name, currency, time zone, targets |
+
+## Checks
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+```
+
+`tests/schema.test.ts` runs the real migration on an embedded Postgres and checks that one account cannot reach another's data.
