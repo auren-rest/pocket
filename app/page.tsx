@@ -3,6 +3,7 @@ import { Calculator } from "@/components/calculator";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 
+//test
 const POINTS = [
   ["Savings you can trust", "Saved is always income minus spending. Nobody types it in, so a bad month looks like one."],
   ["Big bills, spread out", "Add insurance or school fees once and see how much to put aside each month until they are due."],
