@@ -45,15 +45,27 @@ Vercel deploys every push to `main`.
 | `lib/budget.ts` | Every calculation. Pure functions, tested. |
 | `lib/import-workbook.ts` | Reads the Excel layout and reports figures that do not add up. |
 | `lib/data/repository.ts` | The interface between the app and any database. |
-| `lib/data/supabase.ts`, `demo.ts` | The two implementations. |
+| `lib/data/mariadb.ts`, `supabase.ts`, `demo.ts` | The implementations, and the copy to Supabase. |
+| `mariadb/schema.sql` | MariaDB tables. |
 | `supabase/migrations` | Tables, access rules, sign-up trigger. |
 | `app/api/v1` | REST API. |
 
 Money is stored as whole cents. "Saved" is always income minus spending.
 
-### Adding MariaDB
+### MariaDB as the main database
 
-Write `lib/data/mariadb.ts` implementing `Repository` and return it from `lib/context.ts`. MariaDB has no row level security, so every query must filter by workspace itself. Supabase can still handle sign-in; otherwise a separate auth system is needed.
+Set the five `MARIADB_*` values from `.env.example` and budgets live in MariaDB, with Supabase as the second copy. Leave them all empty and budgets live in Supabase only.
+
+1. Create an empty database (MariaDB 11.4 or newer) and a user with rights on that database only.
+2. Put the values in `.env.local`, then run `npm run db:setup` to create the tables. Running it again is safe.
+3. Set the same values on the hosting service and deploy.
+
+- **Accounts** (sign-in, username, name, telephone) always stay in Supabase.
+- **First visit:** a person's budget is copied from Supabase the first time they open the app after the switch.
+- **Second copy:** every change is queued in the same MariaDB transaction, then sent to Supabase after the response. A failed copy is retried after that person's next change.
+- **No automatic failover:** if MariaDB is down, budgets are unavailable. To fall back, remove the `MARIADB_*` values and deploy. Changes made after that are only in Supabase, so do not switch back without copying them.
+- **Use the same setting everywhere.** A copy of the app without the `MARIADB_*` values writes to Supabase only, and MariaDB never sees those changes.
+- Deleting a user in Supabase does not delete their budget in MariaDB.
 
 ## API
 

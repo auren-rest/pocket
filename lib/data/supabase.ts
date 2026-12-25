@@ -2,6 +2,7 @@ import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Category, CategoryInput, Planned, PlannedInput, Profile, Transaction, TransactionInput, Workspace } from "../types";
 import { DataError, type Repository } from "./repository";
+import { COPIED, type Row as CopiedRow, type Secondary } from "./secondary";
 
 type Row = Record<string, unknown>;
 
@@ -43,6 +44,62 @@ function check(error: PostgrestError | null): void {
 
 const PAGE = 1000; // Supabase caps a response at 1,000 rows by default.
 
+/** The person's own details, kept next to their sign-in whichever database holds the budgets. */
+export const supabaseProfile = (db: SupabaseClient, userId: string): Pick<Repository, "getProfile" | "saveProfile"> => ({
+  async getProfile() {
+    const { data, error } = await db.from("profiles").select().eq("user_id", userId).maybeSingle();
+    check(error);
+    return data && toProfile(data);
+  },
+  async saveProfile(p) {
+    const { data, error } = await db.from("profiles")
+      .upsert({ user_id: userId, username: p.username, full_name: p.fullName, telephone: p.telephone }).select().single();
+    check(error);
+    return toProfile(data as Row);
+  },
+});
+
+/** Supabase as the second copy when MariaDB is the main database. */
+export function supabaseSecondary(db: SupabaseClient, userId: string): Secondary {
+  const chunks = <T>(list: T[], size: number) =>
+    Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+  return {
+    async load() {
+      const { data: member, error } = await db.from("workspace_members").select("workspace_id, role")
+        .eq("user_id", userId).order("created_at").limit(1).maybeSingle();
+      check(error);
+      if (!member) return null;
+      const all = async (table: "categories" | "transactions" | "planned_expenses") => {
+        const rows: CopiedRow[] = [];
+        for (;;) {
+          const { data, error } = await db.from(table).select(COPIED[table].join(",")).eq("workspace_id", member.workspace_id)
+            .order("id").range(rows.length, rows.length + PAGE - 1);
+          check(error);
+          rows.push(...((data ?? []) as unknown as CopiedRow[]));
+          if ((data ?? []).length < PAGE) return rows;
+        }
+      };
+      const { data: workspace, error: failed } = await db.from("workspaces").select(COPIED.workspaces.join(",")).eq("id", member.workspace_id).single();
+      check(failed);
+      const [categories, transactions, planned] = await Promise.all([all("categories"), all("transactions"), all("planned_expenses")]);
+      return { role: member.role, workspace: workspace as unknown as CopiedRow, categories, transactions, planned };
+    },
+    async save(table, rows) {
+      if (table === "workspaces") {
+        // People may change these columns only, and may not create a workspace.
+        for (const { id, name, currency, timezone, needs_pct, wants_pct, savings_pct } of rows) {
+          check((await db.from(table).update({ name, currency, timezone, needs_pct, wants_pct, savings_pct }).eq("id", id)).error);
+        }
+        return;
+      }
+      for (const part of chunks(rows, 500)) check((await db.from(table).upsert(part)).error);
+    },
+    async remove(table, workspaceId, ids) {
+      for (const part of chunks(ids, 100)) check((await db.from(table).delete().eq("workspace_id", workspaceId).in("id", part)).error);
+    },
+  };
+}
+
 /** Returns null when the user belongs to no workspace. */
 export async function supabaseRepository(db: SupabaseClient, userId: string): Promise<Repository | null> {
   const { data: member, error } = await db.from("workspace_members").select("workspace_id")
@@ -68,17 +125,7 @@ export async function supabaseRepository(db: SupabaseClient, userId: string): Pr
   }
 
   return {
-    async getProfile() {
-      const { data, error } = await db.from("profiles").select().eq("user_id", userId).maybeSingle();
-      check(error);
-      return data && toProfile(data);
-    },
-    async saveProfile(p) {
-      const { data, error } = await db.from("profiles")
-        .upsert({ user_id: userId, username: p.username, full_name: p.fullName, telephone: p.telephone }).select().single();
-      check(error);
-      return toProfile(data as Row);
-    },
+    ...supabaseProfile(db, userId),
 
     async getWorkspace() {
       const { data, error } = await db.from("workspaces").select().eq("id", ws).single();

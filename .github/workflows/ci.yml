@@ -19,6 +19,16 @@ jobs:
     name: Lint, types and tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: test-only
+          MARIADB_DATABASE: pocket_test
+        ports: ["3399:3306"]
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=12
+    env:
+      MARIADB_TEST_PORT: "3399"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
