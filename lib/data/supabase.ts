@@ -1,6 +1,6 @@
 import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import type { Category, CategoryInput, Planned, PlannedInput, Transaction, TransactionInput, Workspace } from "../types";
+import type { Category, CategoryInput, Planned, PlannedInput, Profile, Transaction, TransactionInput, Workspace } from "../types";
 import { DataError, type Repository } from "./repository";
 
 type Row = Record<string, unknown>;
@@ -21,6 +21,8 @@ const toPlanned = (r: Row) => ({
   id: r.id, name: r.name, amountCents: Number(r.amount_cents), savedCents: Number(r.saved_cents),
   dueDate: r.due_date, bucket: r.bucket, repeatMonths: r.repeat_months,
 }) as Planned;
+
+const toProfile = (r: Row) => ({ username: r.username, fullName: r.full_name, telephone: r.telephone }) as Profile;
 
 const fromTransaction = (t: TransactionInput) => ({
   type: t.type, date: t.date, description: t.description, amount_cents: t.amountCents,
@@ -66,6 +68,18 @@ export async function supabaseRepository(db: SupabaseClient, userId: string): Pr
   }
 
   return {
+    async getProfile() {
+      const { data, error } = await db.from("profiles").select().eq("user_id", userId).maybeSingle();
+      check(error);
+      return data && toProfile(data);
+    },
+    async saveProfile(p) {
+      const { data, error } = await db.from("profiles")
+        .upsert({ user_id: userId, username: p.username, full_name: p.fullName, telephone: p.telephone }).select().single();
+      check(error);
+      return toProfile(data as Row);
+    },
+
     async getWorkspace() {
       const { data, error } = await db.from("workspaces").select().eq("id", ws).single();
       check(error);

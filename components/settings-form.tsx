@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { CURRENCIES, type Workspace } from "@/lib/types";
+import { CURRENCIES, type Profile, type Workspace } from "@/lib/types";
+import { ProfileFields } from "./profile-fields";
 import { ErrorNote } from "./ui";
 import { useSave } from "./use-save";
 
@@ -33,6 +34,27 @@ export function SettingsForm({ workspace, timezones }: { workspace: Workspace; t
       <div className="grid gap-3 sm:col-span-3">
         <ErrorNote>{error}</ErrorNote>
         <div className="flex items-center gap-3"><button className="btn" disabled={busy || total !== 100}>Save settings</button>{saved && <span role="status" className="text-sm text-muted">Settings saved</span>}</div>
+      </div>
+    </form>
+  );
+}
+
+export function ProfileForm({ profile }: { profile: Profile | null }) {
+  const { save, busy, error } = useSave();
+  const [saved, setSaved] = useState(false);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setSaved(false);
+    setSaved(!!(await save("PUT", "profile", { username: f.get("username"), fullName: f.get("fullName"), telephone: String(f.get("telephone")).trim() || null })));
+  }
+  return (
+    <form onSubmit={submit} onChange={() => setSaved(false)} className="card grid items-start gap-4 sm:grid-cols-3">
+      <h2 className="title sm:col-span-3">Your details</h2>
+      <ProfileFields initial={profile} />
+      <div className="grid gap-3 sm:col-span-3">
+        <ErrorNote>{error}</ErrorNote>
+        <div className="flex items-center gap-3"><button className="btn" disabled={busy}>Save details</button>{saved && <span role="status" className="text-sm text-muted">Details saved</span>}</div>
       </div>
     </form>
   );

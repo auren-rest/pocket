@@ -1,5 +1,5 @@
 import type {
-  Category, CategoryInput, Planned, PlannedInput, Transaction, TransactionInput, Workspace, WorkspaceInput,
+  Category, CategoryInput, Planned, PlannedInput, Profile, Transaction, TransactionInput, Workspace, WorkspaceInput,
 } from "../types";
 
 /**
@@ -12,6 +12,10 @@ import type {
  * Methods that take an id return null / false when the row is not in the workspace.
  */
 export interface Repository {
+  /** The signed-in person's own details, or null if they have not added them. */
+  getProfile(): Promise<Profile | null>;
+  saveProfile(input: Profile): Promise<Profile>;
+
   getWorkspace(): Promise<Workspace>;
   updateWorkspace(input: WorkspaceInput): Promise<Workspace>;
 

@@ -23,6 +23,12 @@ export const transactionSchema = z.object({
   message: "Income has no bucket or category", path: ["bucket"],
 });
 
+export const profileSchema = z.object({
+  username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/, "Use 3 to 30 letters, numbers or underscores"),
+  fullName: name(100),
+  telephone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a phone number such as +94 77 123 4567").nullable().default(null),
+});
+
 export const importSchema = z.object({ transactions: z.array(transactionSchema).min(1).max(5000) });
 
 export const categorySchema = z.object({ name: name(60), bucket, monthlyLimitCents: cents.nullable().default(null) });

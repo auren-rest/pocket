@@ -22,6 +22,12 @@ export interface Workspace {
 }
 export type WorkspaceInput = Omit<Workspace, "id">;
 
+export interface Profile {
+  username: string;
+  fullName: string;
+  telephone: string | null;
+}
+
 export interface TransactionInput {
   type: TransactionType;
   date: string; // YYYY-MM-DD

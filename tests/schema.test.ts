@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -22,10 +22,10 @@ beforeAll(async () => {
   await db.exec(`
     create role anon; create role authenticated;
     create schema auth; grant usage on schema auth to anon, authenticated;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('test.uid', true), '')::uuid $$;`);
-  await db.exec(readFileSync("supabase/migrations/20261225000000_init.sql", "utf8"));
+  for (const f of readdirSync("supabase/migrations").sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
   await db.query("insert into auth.users values ($1), ($2)", [A, B]);
   const ws = async (u: string) => (await as<{ id: string }>(u, "select id from public.workspaces"))[0].id;
   wsA = await ws(A);
@@ -60,6 +60,38 @@ describe("tenant isolation", () => {
   it("rejects another workspace's category", async () => {
     const [{ id }] = await as<{ id: string }>(B, "select id from public.categories limit 1");
     await expect(addTx(A, wsA, ", category_id", `, '${id}'`)).rejects.toThrow(/foreign key/);
+  });
+});
+
+describe("profiles", () => {
+  const signUp = (id: string, details: object) => db.query("insert into auth.users values ($1, $2)", [id, JSON.stringify(details)]);
+  const C = "00000000-0000-0000-0000-00000000000c";
+  const D = "00000000-0000-0000-0000-00000000000d";
+
+  it("saves the sign-up details, tidied", async () => {
+    await signUp(C, { username: " Nimal_01 ", full_name: " Nimal Perera ", telephone: "" });
+    expect(await as(C, "select username, full_name, telephone from public.profiles"))
+      .toEqual([{ username: "nimal_01", full_name: "Nimal Perera", telephone: null }]);
+  });
+  it("answers whether a username is free without showing profiles", async () => {
+    const free = async (name: string) => (await as<{ ok: boolean }>(null, "select public.username_available($1) as ok", [name]))[0].ok;
+    expect(await free("NIMAL_01")).toBe(false);
+    expect(await free("someone_new")).toBe(true);
+    expect(await free("no spaces")).toBe(false);
+    await expect(as(null, "select * from public.profiles")).rejects.toThrow(/permission denied/);
+  });
+  it("refuses a taken username or bad telephone and leaves nothing behind", async () => {
+    await expect(signUp(D, { username: "nimal_01", full_name: "Other" })).rejects.toThrow(/unique/);
+    await expect(signUp(D, { username: "other", full_name: "Other", telephone: "call me" })).rejects.toThrow(/check constraint/);
+    await expect(signUp(D, { username: "other" })).rejects.toThrow(/not-null/);
+    expect((await db.query("select 1 from auth.users where id = $1", [D])).rows).toHaveLength(0);
+  });
+  it("lets an older account add details, but only its own", async () => {
+    expect(await as(A, "select * from public.profiles")).toHaveLength(0);
+    const add = (as_: string, id: string) => as(as_, "insert into public.profiles (user_id, username, full_name) values ($1, 'amal', 'Amal') returning 1", [id]);
+    await expect(add(A, B)).rejects.toThrow(/row-level security/);
+    expect(await add(A, A)).toHaveLength(1);
+    expect(await as(A, "update public.profiles set full_name = 'X' where user_id = $1 returning 1", [C])).toHaveLength(0);
   });
 });
 

@@ -1,9 +1,9 @@
 import { addMonthsToDate } from "../dates";
-import type { Bucket, Category, Planned, Transaction, Workspace } from "../types";
+import type { Bucket, Category, Planned, Profile, Transaction, Workspace } from "../types";
 import { DataError, type Repository } from "./repository";
 
 /** In-memory data for trying the app without Supabase. Resets when the server restarts. */
-interface Store { workspace: Workspace; transactions: Transaction[]; categories: Category[]; planned: Planned[] }
+interface Store { profile: Profile; workspace: Workspace; transactions: Transaction[]; categories: Category[]; planned: Planned[] }
 
 const id = () => crypto.randomUUID();
 
@@ -19,6 +19,7 @@ export function seed(): Store {
     categoryId: category ? by(category) : null, notes: null,
   });
   return {
+    profile: { username: "sample", fullName: "Sample Person", telephone: null },
     workspace: {
       id: id(), name: "Sample budget", currency: "LKR", timezone: "Asia/Colombo", needsPct: 50, wantsPct: 30, savingsPct: 20,
     },
@@ -68,6 +69,9 @@ export function demoRepository(s: Store): Repository {
   };
 
   return {
+    getProfile: async () => ({ ...s.profile }),
+    saveProfile: async (input) => (s.profile = input),
+
     getWorkspace: async () => ({ ...s.workspace }),
     updateWorkspace: async (input) => (s.workspace = { ...input, id: s.workspace.id }),
 

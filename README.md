@@ -14,7 +14,7 @@ npm run dev
 ## Connect Supabase
 
 1. Create a project at supabase.com.
-2. Open the SQL editor and run `supabase/migrations/20261225000000_init.sql`. Do this **before** anyone signs up: a trigger gives each new account its workspace.
+2. Open the SQL editor and run each file in `supabase/migrations` once, in name order. Do this **before** anyone signs up: a trigger gives each new account its workspace.
 3. In Authentication > URL Configuration, set the Site URL and add `<your site>/auth/callback` and `<your site>/auth/callback?next=/app/settings` as redirect URLs.
 4. Put the project URL and publishable key in `.env.local`, then restart. This turns demo mode off.
 
@@ -70,6 +70,7 @@ Use the browser session, or `Authorization: Bearer <Supabase access token>`. Amo
 | POST | `/api/v1/planned/:id/pay` | Record payment, move to next due date |
 | POST | `/api/v1/import` | Add many rows, skipping duplicates |
 | GET | `/api/v1/export` | CSV of all transactions |
+| GET, PUT | `/api/v1/profile` | Username, full name, optional telephone |
 | GET, PUT | `/api/v1/workspace` | Name, currency, time zone, targets |
 
 ## Checks
