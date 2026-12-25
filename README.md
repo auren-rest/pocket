@@ -16,7 +16,8 @@ npm run dev
 1. Create a project at supabase.com.
 2. Open the SQL editor and run each file in `supabase/migrations` once, in name order. Do this **before** anyone signs up: a trigger gives each new account its workspace.
 3. In Authentication > URL Configuration, set the Site URL and add `<your site>/auth/callback` and `<your site>/auth/callback?next=/app/settings` as redirect URLs.
-4. Put the project URL and publishable key in `.env.local`, then restart. This turns demo mode off.
+4. Before inviting anyone, add your own email service in Authentication > Emails > SMTP Settings. The built-in one only delivers to your Supabase team and sends about two emails an hour. Then paste `supabase/templates/confirm-signup.html` into the "Confirm signup" template, which emails a 6-digit code.
+5. Put the project URL and publishable key in `.env.local`, then restart. This turns demo mode off.
 
 ## GitHub Actions
 

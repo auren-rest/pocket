@@ -4,14 +4,16 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ProfileFields } from "./profile-fields";
 import { ErrorNote } from "./ui";
+import { VerifyEmail } from "./verify-email";
 
 export function AuthForm({ mode, linkFailed = false }: { mode: "login" | "signup"; linkFailed?: boolean }) {
   const signup = mode === "signup";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(linkFailed ? "That link has expired or was already used. Sign in, or ask for a new one." : null);
+  const [error, setError] = useState<string | null>(linkFailed ? "That link could not sign you in. If you just confirmed your email, sign in below. Otherwise the link has expired." : null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -23,6 +25,7 @@ export function AuthForm({ mode, linkFailed = false }: { mode: "login" | "signup
   }
   async function signIn() {
     const { error } = await createClient().auth.signInWithPassword({ email, password });
+    if (error?.code === "email_not_confirmed") return setVerifying(true);
     if (error) return error.message;
     location.assign("/app");
   }
@@ -42,7 +45,7 @@ export function AuthForm({ mode, linkFailed = false }: { mode: "login" | "signup
     // The database refuses the whole sign-up if the username went to someone else a moment ago.
     if (error) return /database error/i.test(error.message) ? "Your account could not be created. Check your details or try another username." : error.message;
     if (data.session) location.assign("/app");
-    else setNotice("Check your email and open the link to finish creating your account.");
+    else setVerifying(true);
   }
   async function reset() {
     if (!email) return setError("Enter your email first, then choose Forgot password.");
@@ -51,6 +54,8 @@ export function AuthForm({ mode, linkFailed = false }: { mode: "login" | "signup
     if (error) return setError(error.message);
     setNotice("If that email has an account, a link to set a new password is on its way.");
   }
+
+  if (verifying) return <VerifyEmail email={email} onBack={() => setVerifying(false)} />;
 
   return (
     <form onSubmit={submit} className="card grid gap-5 p-6 sm:p-8">
