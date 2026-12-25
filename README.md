@@ -27,7 +27,15 @@ The build reads its settings from a GitHub environment named `production` (Setti
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-Until they are set the build still runs and shows a warning. Never add the Supabase secret key: the app does not use it. The workflow does not deploy, so the hosting service needs the same two values.
+Until they are set the build still runs and shows a warning. Never add the Supabase secret key: the app does not use it. The workflow does not deploy; see below.
+
+## Hosting on Vercel
+
+Vercel deploys every push to `main`.
+
+1. Add the same two values under Environment Variables **before** deploying. They are built into the site, so changing one needs a new deployment.
+2. In Supabase, set the Site URL to the live address and add its `/auth/callback` and `/auth/callback?next=/app/settings` as redirect URLs.
+3. Do not set `DEMO_MODE`.
 
 ## How it is built
 
